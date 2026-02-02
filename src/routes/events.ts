@@ -1,13 +1,29 @@
 import { sync, search } from "@0xintuition/sdk";
 import { Request, Response, Router, text } from "express";
 import { validateApiKey } from "../middleware/auth.js";
-import { intuitionConfig, account } from "../setup.js";
+import { intuitionConfig, account, pinataApiToken } from "../setup.js";
 import { flattenToOneLevel, normalizeFlatValues, isAlreadyExistsError } from "../utils.js";
 import {
   IntuitionEvent,
   QuizCompletedEvent,
   validateEvent,
 } from "../types/events.js";
+import {
+  uploadThingAndCreateAtom,
+  uploadAndCreateAtom,
+  getOrCreateAtomFromString,
+  getOrCreateTriple,
+  PREDICATES,
+  type AtomResult,
+  type TripleResult,
+  type ThingData,
+} from "../utils/intuition.js";
+
+// Request body for v1/intuition route
+interface IntuitionSyncRequest {
+  thing: ThingData;
+  metadata?: Record<string, unknown>;
+}
 
 const router = Router();
 
@@ -115,9 +131,9 @@ async function handleQuizCompletedEvent(event: QuizCompletedEvent) {
 
 export default router;
 
-// New endpoint: POST /v1/intuition/
-// Accepts any-level-deep JSON payload, flattens to one-level key/value pairs,
-// and syncs under the DID derived from SIGNER (account.address)
+// POST /v1/intuition/
+// Accepts a Thing object (name, description, url, image) and optional metadata.
+// Uses modular utility functions for atom and triple creation.
 router.post(
   "/v1/intuition/",
   validateApiKey,
@@ -129,63 +145,144 @@ router.post(
         res.status(400).json({
           success: false,
           error: "Invalid payload",
-          message: "Expected a JSON object with key/value pairs",
+          message: "Expected a JSON object with 'thing' field",
         });
         return;
       }
 
-      // Flatten nested objects into a single-level key/value map.
-      // Arrays are kept as-is. Nested objects inside arrays will be stringified.
-      const flatData = flattenToOneLevel(payload);
+      const body = payload as IntuitionSyncRequest;
 
-      if (Object.keys(flatData).length === 0) {
+      // Validate thing object
+      if (!body.thing || typeof body.thing !== "object") {
         res.status(400).json({
           success: false,
-          error: "Empty payload",
-          message: "Provided object did not contain any usable key/value pairs",
+          error: "Missing thing",
+          message: "Request must include a 'thing' object with name, description, url, and image",
         });
         return;
       }
 
-      const did = `did:eth:${account.address.toLowerCase()}`;
-      const normalized: Record<string, string | string[]> = normalizeFlatValues(flatData);
-      const syncData: Record<string, Record<string, string | string[]>> = {
-        [did]: normalized,
-      };
+      const { name, description, url, image } = body.thing;
 
-      console.log("Syncing generic data to blockchain...");
-      console.log("  DID:", did);
-      console.log("  Data:", JSON.stringify(syncData, null, 2));
-
-      try {
-        await sync(intuitionConfig, syncData);
-        res.status(200).json({
-          success: true,
-          message: "Data received and synced",
-          did,
-          keys: Object.keys(flatData).length,
-          timestamp: new Date().toISOString(),
+      // Validate required Thing fields
+      if (!name || typeof name !== "string") {
+        res.status(400).json({
+          success: false,
+          error: "Invalid thing",
+          message: "thing.name is required and must be a string",
         });
         return;
-      } catch (error: any) {
-        if (isAlreadyExistsError(error)) {
-          res.status(200).json({
-            success: true,
-            message: "Idempotent no-op: data already exists",
-            did,
-            keys: Object.keys(flatData).length,
-            timestamp: new Date().toISOString(),
-          });
-          return;
+      }
+      if (!description || typeof description !== "string") {
+        res.status(400).json({
+          success: false,
+          error: "Invalid thing",
+          message: "thing.description is required and must be a string",
+        });
+        return;
+      }
+      if (!url || typeof url !== "string") {
+        res.status(400).json({
+          success: false,
+          error: "Invalid thing",
+          message: "thing.url is required and must be a string",
+        });
+        return;
+      }
+      if (!image || typeof image !== "string") {
+        res.status(400).json({
+          success: false,
+          error: "Invalid thing",
+          message: "thing.image is required and must be a string",
+        });
+        return;
+      }
+
+      // Require Pinata API token for all operations (thing + metadata go to IPFS)
+      if (!pinataApiToken) {
+        res.status(500).json({
+          success: false,
+          error: "IPFS not configured",
+          message: "PINATA_API_JWT must be set to upload data",
+        });
+        return;
+      }
+
+      console.log("========================================");
+      console.log("Processing Thing + Metadata sync");
+      console.log("========================================");
+
+      // Upload thing to IPFS and create atom
+      const thingResult = await uploadThingAndCreateAtom(
+        intuitionConfig,
+        pinataApiToken,
+        body.thing
+      );
+      console.log("Thing atom:", thingResult.atomId, "created:", thingResult.created);
+
+      let metadataResult: AtomResult | null = null;
+      let tripleResult: TripleResult | null = null;
+
+      if (body.metadata && Object.keys(body.metadata).length > 0) {
+        // Upload metadata to IPFS and create atom
+        metadataResult = await uploadAndCreateAtom(
+          intuitionConfig,
+          pinataApiToken,
+          body.metadata
+        );
+        console.log("Metadata atom:", metadataResult.atomId, "created:", metadataResult.created);
+
+        // Get or create the metadata predicate atom
+        const predicateResult = await getOrCreateAtomFromString(
+          intuitionConfig,
+          PREDICATES.METADATA
+        );
+        console.log("Predicate atom:", predicateResult.atomId, "created:", predicateResult.created);
+
+        // Create triple (thing -> metadata -> metadataAtom)
+        tripleResult = await getOrCreateTriple(
+          intuitionConfig,
+          thingResult.atomId,
+          predicateResult.atomId,
+          metadataResult.atomId
+        );
+        console.log("Triple:", tripleResult.tripleId, "created:", tripleResult.created);
+
+        // Sync additional metadata using SDK sync() if triple was newly created
+        if (tripleResult.created && thingResult.ipfsUri) {
+          const normalized = normalizeFlatValues(body.metadata);
+          const syncData = { [thingResult.ipfsUri]: normalized };
+          await sync(intuitionConfig, syncData);
         }
-        throw error;
       }
-    } catch (error: any) {
-      console.error("Generic intuition sync error:", error);
+
+      console.log("========================================");
+      console.log("Sync complete!");
+      console.log("========================================");
+
+      // Return all the IDs
+      res.status(200).json({
+        success: true,
+        message: metadataResult
+          ? "Thing and metadata synced to Intuition"
+          : "Thing synced to Intuition",
+        thingAtomId: thingResult.atomId,
+        thingIpfsUri: thingResult.ipfsUri,
+        thingAtomCreated: thingResult.created,
+        ...(metadataResult && {
+          metadataAtomId: metadataResult.atomId,
+          metadataIpfsUri: metadataResult.ipfsUri,
+          tripleId: tripleResult?.tripleId,
+        }),
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
+      console.error("Intuition sync error:", error);
       res.status(500).json({
         success: false,
         error: "Sync failed",
-        message: error.message || "Unknown error occurred",
+        message: errorMessage,
       });
     }
   }
