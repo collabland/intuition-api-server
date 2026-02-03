@@ -367,7 +367,6 @@ router.post(
             [thingIpfsUri]: normalized,
           };
 
-    
           const data = await sync(intuitionConfig, syncData);
           console.log("  Triple created", data);
         } else {

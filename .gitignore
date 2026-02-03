@@ -111,3 +111,4 @@ tmp/
 temp/
 GITHUB_SECRETS.txt
 package-lock.json
+discord-communities.csv
