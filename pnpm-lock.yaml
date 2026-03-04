@@ -15,8 +15,8 @@ importers:
         specifier: 2.0.0-alpha.0
         version: 2.0.0-alpha.0(viem@2.31.4(typescript@5.9.3))
       '@0xintuition/sdk':
-        specifier: ^2.0.0-alpha.3
-        version: 2.0.0-alpha.3(react@19.2.0)(viem@2.31.4(typescript@5.9.3))
+        specifier: ^2.0.2
+        version: 2.0.2(react@19.2.0)(viem@2.31.4(typescript@5.9.3))
       cors:
         specifier: ^2.8.5
         version: 2.8.5
@@ -57,21 +57,21 @@ packages:
   '@0xintuition/graphql@2.0.0-alpha.0':
     resolution: {integrity: sha512-HxtfAnhmowkybnl6A3sMTW93wmNum9kJCGfDna3rXATmCW/rpSzlqbwimy6X3QwloP74nFI3xRP8QPPo/smP1A==}
 
-  '@0xintuition/graphql@2.0.0-alpha.3':
-    resolution: {integrity: sha512-4SFHUZeu2OyGUjC3EPqNx0gcjwd7InbYmh/m/5HcbRBBFmHT6eb8xCU+aB3rdBwL5mB3xNxN3pj1npMAKlIv4w==}
+  '@0xintuition/graphql@2.0.2':
+    resolution: {integrity: sha512-wWPZQWJoXyCPxk/8rusFVE0gp5+v5TyCJE8oI0aL+i36HwfMXhFsQtF0Idd75O2RObdpC629ZwaUbnYTVew7pw==}
 
   '@0xintuition/protocol@2.0.0-alpha.0':
     resolution: {integrity: sha512-+v6IJDIrvDIhd6adyDWGixGrERTVq0NG5BWOQ+vDWXGuMa43ayTjZTRm6aNHts2zeciZMx7vWe3rfm4fCMR/4A==}
     peerDependencies:
       viem: ^2.0.0
 
-  '@0xintuition/protocol@2.0.0-alpha.3':
-    resolution: {integrity: sha512-rUQ/z9ah4cPK3Fg1F+r9ZPNUGxmHynX9TZUL+tZcRuaxadYOA5RW3oB4Nf9JXmBQYNBpjzjrmsGOqP8WmLUDnA==}
+  '@0xintuition/protocol@2.0.2':
+    resolution: {integrity: sha512-BjdBkskuTj5K7KyCd6/33gDkZLh1rEMSGMNfA6iD5jM5TU7OC32ySybBKZ2tQzicnvWGYTSUSh01muBAmILgPw==}
     peerDependencies:
       viem: ^2.0.0
 
-  '@0xintuition/sdk@2.0.0-alpha.3':
-    resolution: {integrity: sha512-RSwarifJdQ/62dym1NAjMmsaEHrlKPv4Tt8nNGvYZ/w50RCTn+wlh0jOSOMIsN/Y6Kp7HTxrXGiY8ZAjm1mdQA==}
+  '@0xintuition/sdk@2.0.2':
+    resolution: {integrity: sha512-sJzFhftWWqmU93I33mslbzTtZdIIiWHlgv6+M9vmS9wOvgwgA88THjUzN4YYeKrKFhGrA/vlSrMRd7K/Zu2aew==}
     peerDependencies:
       viem: ^2.0.0
 
@@ -1060,7 +1060,7 @@ snapshots:
       - encoding
       - react
 
-  '@0xintuition/graphql@2.0.0-alpha.3(react@19.2.0)':
+  '@0xintuition/graphql@2.0.2(react@19.2.0)':
     dependencies:
       '@graphql-codegen/typescript-document-nodes': 4.0.16(graphql@16.11.0)
       '@tanstack/react-query': 5.90.5(react@19.2.0)
@@ -1074,14 +1074,14 @@ snapshots:
     dependencies:
       viem: 2.31.4(typescript@5.9.3)
 
-  '@0xintuition/protocol@2.0.0-alpha.3(viem@2.31.4(typescript@5.9.3))':
+  '@0xintuition/protocol@2.0.2(viem@2.31.4(typescript@5.9.3))':
     dependencies:
       viem: 2.31.4(typescript@5.9.3)
 
-  '@0xintuition/sdk@2.0.0-alpha.3(react@19.2.0)(viem@2.31.4(typescript@5.9.3))':
+  '@0xintuition/sdk@2.0.2(react@19.2.0)(viem@2.31.4(typescript@5.9.3))':
     dependencies:
-      '@0xintuition/graphql': 2.0.0-alpha.3(react@19.2.0)
-      '@0xintuition/protocol': 2.0.0-alpha.3(viem@2.31.4(typescript@5.9.3))
+      '@0xintuition/graphql': 2.0.2(react@19.2.0)
+      '@0xintuition/protocol': 2.0.2(viem@2.31.4(typescript@5.9.3))
       viem: 2.31.4(typescript@5.9.3)
     transitivePeerDependencies:
       - encoding

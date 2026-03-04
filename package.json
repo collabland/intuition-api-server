@@ -44,7 +44,7 @@
   "dependencies": {
     "@0xintuition/graphql": "2.0.0-alpha.0",
     "@0xintuition/protocol": "2.0.0-alpha.0",
-    "@0xintuition/sdk": "^2.0.0-alpha.3",
+    "@0xintuition/sdk": "^2.0.2",
     "cors": "^2.8.5",
     "dotenv": "^17.2.1",
     "ethers": "^6.15.0",
