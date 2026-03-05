@@ -1,26 +1,28 @@
 import {
-  sync,
-  search,
+  calculateAtomId,
+  calculateTripleId,
   createAtomFromIpfsUri,
   createAtomFromString,
   createTripleStatement,
-  calculateAtomId,
-  calculateTripleId,
-  uploadJsonToPinata,
-  getTripleCost,
-  getAtomCost,
   MultiVaultAbi,
+  search,
+  sync,
+  uploadJsonToPinata,
 } from "@0xintuition/sdk";
-import { toHex, type Hex } from "viem";
 import { Request, Response, Router, text } from "express";
+import { toHex, type Hex } from "viem";
 import { validateApiKey } from "../middleware/auth.js";
-import { intuitionConfig, account, pinataApiToken } from "../setup.js";
-import { flattenToOneLevel, normalizeFlatValues, isAlreadyExistsError } from "../utils.js";
+import { account, intuitionConfig, pinataApiToken } from "../setup.js";
 import {
   IntuitionEvent,
   QuizCompletedEvent,
   validateEvent,
 } from "../types/events.js";
+import {
+  flattenToOneLevel,
+  isAlreadyExistsError,
+  normalizeFlatValues,
+} from "../utils.js";
 
 // Thing interface for the core atom fields
 interface ThingData {
@@ -47,6 +49,17 @@ async function isTermCreated(termId: Hex): Promise<boolean> {
     abi: MultiVaultAbi,
     functionName: "isTermCreated",
     args: [termId],
+  });
+}
+
+// Get triple creation cost from MultiVault (SDK 2.0.2+ no longer exports getTripleCost)
+async function getTripleCost(): Promise<bigint> {
+  const { publicClient, address } = intuitionConfig;
+  return await publicClient.readContract({
+    address,
+    abi: MultiVaultAbi,
+    functionName: "getTripleCost",
+    args: [],
   });
 }
 
@@ -126,7 +139,7 @@ router.post(
         message: error.message || "Unknown error occurred",
       });
     }
-  }
+  },
 );
 
 // Handler for quiz_completed events
@@ -145,7 +158,8 @@ async function handleQuizCompletedEvent(event: QuizCompletedEvent) {
   const syncData = {
     [did]: {
       type: "quiz_completion",
-      "https://schema.org/keywords": "ipfs://QmRp1abVgPBgN5dSVfRsSpUWa8gUz5PhmSJMCLCSqDpvSP",
+      "https://schema.org/keywords":
+        "ipfs://QmRp1abVgPBgN5dSVfRsSpUWa8gUz5PhmSJMCLCSqDpvSP",
       user_address: event.userAddress,
       community_id: event.communityId,
       quiz_id: event.metadata.quizId,
@@ -163,7 +177,9 @@ async function handleQuizCompletedEvent(event: QuizCompletedEvent) {
     console.log("✅ Successfully synced to blockchain");
   } catch (error: any) {
     if (isAlreadyExistsError(error)) {
-      console.log("ℹ️ Idempotent no-op: data already exists; treating as success");
+      console.log(
+        "ℹ️ Idempotent no-op: data already exists; treating as success",
+      );
       return;
     }
     console.error("❌ Failed to sync to blockchain:", error?.message || error);
@@ -207,7 +223,8 @@ router.post(
         res.status(400).json({
           success: false,
           error: "Missing thing",
-          message: "Request must include a 'thing' object with name, description, url, and image",
+          message:
+            "Request must include a 'thing' object with name, description, url, and image",
         });
         return;
       }
@@ -231,14 +248,14 @@ router.post(
         });
         return;
       }
-      if (!url || typeof url !== "string") {
-        res.status(400).json({
-          success: false,
-          error: "Invalid thing",
-          message: "thing.url is required and must be a string",
-        });
-        return;
-      }
+      // if (!url || typeof url !== "string") {
+      //   res.status(400).json({
+      //     success: false,
+      //     error: "Invalid thing",
+      //     message: "thing.url is required and must be a string",
+      //   });
+      //   return;
+      // }
       if (!image || typeof image !== "string") {
         res.status(400).json({
           success: false,
@@ -271,11 +288,12 @@ router.post(
         "@type": "Thing",
         name,
         description,
-        url,
+        // url,
         image,
       };
       const thingUpload = await uploadJsonToPinata(pinataApiToken, thingData);
-      const thingIpfsUri = `ipfs://${thingUpload.IpfsHash}` as `ipfs://${string}`;
+      const thingIpfsUri =
+        `ipfs://${thingUpload.IpfsHash}` as `ipfs://${string}`;
       console.log("  Thing IPFS URI:", thingIpfsUri);
 
       // ================================================================
@@ -310,7 +328,10 @@ router.post(
 
       if (body.metadata && Object.keys(body.metadata).length > 0) {
         console.log("Step 4: Uploading metadata to IPFS...");
-        const metadataUpload = await uploadJsonToPinata(pinataApiToken, body.metadata);
+        const metadataUpload = await uploadJsonToPinata(
+          pinataApiToken,
+          body.metadata,
+        );
         metadataIpfsUri = `ipfs://${metadataUpload.IpfsHash}`;
         console.log("  Metadata IPFS URI:", metadataIpfsUri);
 
@@ -329,10 +350,15 @@ router.post(
         // ================================================================
         if (!metadataAtomExists) {
           console.log("Step 6: Creating metadata atom...");
-          await createAtomFromIpfsUri(intuitionConfig, metadataIpfsUri as `ipfs://${string}`);
+          await createAtomFromIpfsUri(
+            intuitionConfig,
+            metadataIpfsUri as `ipfs://${string}`,
+          );
           console.log("  Metadata atom created");
         } else {
-          console.log("Step 6: Metadata atom already exists, skipping creation");
+          console.log(
+            "Step 6: Metadata atom already exists, skipping creation",
+          );
         }
 
         // ================================================================
@@ -342,7 +368,11 @@ router.post(
         const predicateAtomId = await getOrCreateMetadataPredicateAtom();
 
         // Calculate triple ID
-        tripleId = calculateTripleId(thingAtomId, predicateAtomId, metadataAtomId);
+        tripleId = calculateTripleId(
+          thingAtomId,
+          predicateAtomId,
+          metadataAtomId,
+        );
         console.log("  Triple ID:", tripleId);
 
         // Check if triple exists
@@ -352,17 +382,20 @@ router.post(
         if (!tripleExists) {
           console.log("  Creating triple...");
           // Get triple cost for the transaction value
-          const tripleCost = await getTripleCost({
-            publicClient: intuitionConfig.publicClient,
-            address: intuitionConfig.address,
-          });
+          const tripleCost = await getTripleCost();
 
           await createTripleStatement(intuitionConfig, {
-            args: [[thingAtomId], [predicateAtomId], [metadataAtomId], [tripleCost]],
+            args: [
+              [thingAtomId],
+              [predicateAtomId],
+              [metadataAtomId],
+              [tripleCost],
+            ],
             value: tripleCost,
           });
 
-          const normalized: Record<string, string | string[]> = normalizeFlatValues(body.metadata);
+          const normalized: Record<string, string | string[]> =
+            normalizeFlatValues(body.metadata);
           const syncData: Record<string, Record<string, string | string[]>> = {
             [thingIpfsUri]: normalized,
           };
@@ -396,13 +429,21 @@ router.post(
       });
     } catch (error: any) {
       console.error("Intuition sync error:", error);
+      const message = error.message || "Unknown error occurred";
+      const isPinataForbidden =
+        typeof message === "string" &&
+        (message.includes("Forbidden") ||
+          message.toLowerCase().includes("pinata"));
       res.status(500).json({
         success: false,
         error: "Sync failed",
-        message: error.message || "Unknown error occurred",
+        message,
+        ...(isPinataForbidden && {
+          hint: "Set PINATA_API_JWT in .env to your Pinata JWT (not API Key/Secret). Ensure the JWT has pinFileToIPFS/pinJSONToIPFS permissions and is not expired.",
+        }),
       });
     }
-  }
+  },
 );
 
 // New endpoint: POST /v1/intuition/agent
@@ -438,7 +479,8 @@ router.post(
           res.status(400).json({
             success: false,
             error: "Invalid payload",
-            message: "Expected JSON body: { url: string } or raw text/plain URL",
+            message:
+              "Expected JSON body: { url: string } or raw text/plain URL",
           });
           return;
         }
@@ -503,7 +545,8 @@ router.post(
       }
 
       const did = `did:eth:${account.address.toLowerCase()}`;
-      const normalized: Record<string, string | string[]> = normalizeFlatValues(flatData);
+      const normalized: Record<string, string | string[]> =
+        normalizeFlatValues(flatData);
       const syncData: Record<string, Record<string, string | string[]>> = {
         [did]: normalized,
       };
@@ -547,7 +590,7 @@ router.post(
         message: error.message || "Unknown error occurred",
       });
     }
-  }
+  },
 );
 
 // New endpoint: POST /v1/intuition/search
@@ -705,13 +748,13 @@ router.post(
         message: error?.message || "Unknown error",
       });
     }
-  }
+  },
 );
 
 // Convert flat key/value map into Intuition SDK search criteria array.
 // Values become strings; for arrays, emit multiple criteria entries for the same key.
 function toSearchCriteria(
-  flat: Record<string, unknown>
+  flat: Record<string, unknown>,
 ): Array<Record<string, string>> {
   const criteria: Array<Record<string, string>> = [];
   for (const [k, v] of Object.entries(flat)) {
